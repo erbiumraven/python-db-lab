@@ -9,7 +9,7 @@ if [ ! -f "$MARKER_FILE" ]; then
     pip install --no-cache-dir -r /app/requirements.txt
 
     echo "Importing data into Postgres..."
-    python /app/scripts/seed_postgress_db.py
+    python /app/scripts/seed_postgres_db.py
 
     touch "$MARKER_FILE"
     echo "Data import completed. Marker created."
