@@ -2,13 +2,11 @@ import mongoengine as me
 
 
 class Shipment(me.EmbeddedDocument):
-    shipment_id = me.IntField(required=True)
-    shipment_date = me.DateField()
+    shipment_date = me.DateField(required=True)
 
 
 class Order(me.EmbeddedDocument):
-    order_id = me.IntField(required=True)
-    order_date = me.DateField()
+    order_date = me.DateField(required=True)
     shipments = me.EmbeddedDocumentListField(Shipment)
 
 

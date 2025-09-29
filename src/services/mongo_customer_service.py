@@ -35,9 +35,7 @@ class MongoCustomerService(BaseCustomerService):
             {
                 "customer_id": cust.customer_id,
                 "customer_name": cust.customer_name,
-                "order_id": order.order_id if order else None,
                 "order_date": order.order_date if order else None,
-                "shipment_id": shipment.shipment_id if shipment else None,
                 "shipment_date": shipment.shipment_date if shipment else None
             }
             for cust in customers
@@ -47,8 +45,7 @@ class MongoCustomerService(BaseCustomerService):
 
         df = pd.DataFrame(data)
 
-        for col in ["customer_id", "order_id", "shipment_id"]:
-            df[col] = df[col].astype("Int64")
+        df["customer_id"] = df["customer_id"].astype("Int64")
 
         for col in ["order_date", "shipment_date"]:
             df[col] = pd.to_datetime(df[col])

@@ -46,39 +46,37 @@ class CustomerDataValidator:
     def validate_orders(mongo_orders, pg_orders, customer_id: int) -> None:
         """
         Compare orders for a given customer.
-        Checks order IDs and order dates, then validates shipments.
+        Checks order dates, then validates shipments.
         """
         for mg_order in mongo_orders:
-            pg_order = next((o for o in pg_orders if o.order_id == mg_order.order_id), None)
+            pg_order = next(
+                (o for o in pg_orders if CustomerDataValidator.compare_dates(o.order_date, mg_order.order_date)),
+                None
+            )
             if not pg_order:
-                print(f"Order {mg_order.order_id} missing in Postgres (customer {customer_id})")
+                print(f"Order with date {mg_order.order_date} missing in Postgres (customer {customer_id})")
                 continue
 
-            if not CustomerDataValidator.compare_dates(mg_order.order_date, pg_order.order_date):
-                print(
-                    f"Order date mismatch for order {mg_order.order_id} (customer {customer_id}): "
-                    f"Mongo={mg_order.order_date}, Postgres={pg_order.order_date}"
-                )
-
-            CustomerDataValidator.validate_shipments(mg_order.shipments, pg_order.shipments, mg_order.order_id)
+            CustomerDataValidator.validate_shipments(
+                mg_order.shipments, pg_order.shipments, pg_order.order_id
+            )
 
     @staticmethod
     def validate_shipments(mg_shipments, pg_shipments, order_id: int) -> None:
         """
         Compare shipments for a given order.
-        Checks shipment IDs and shipment dates.
+        Checks shipment dates.
         """
-        for mongo_ship in mg_shipments:
-            pg_ship = next((s for s in pg_shipments if s.shipment_id == mongo_ship.shipment_id), None)
-            if not pg_ship:
-                print(f"Shipment {mongo_ship.shipment_id} missing in Postgres (order {order_id})")
-                continue
+        for mg_ship in mg_shipments:
+            pg_ship = next(
+                (s for s in pg_shipments if
+                 CustomerDataValidator.compare_dates(s.shipment_date, mg_ship.shipment_date)),
+                None
+            )
 
-            if not CustomerDataValidator.compare_dates(mongo_ship.shipment_date, pg_ship.shipment_date):
-                print(
-                    f"Shipment date mismatch for shipment {mongo_ship.shipment_id} (order {order_id}): "
-                    f"Mongo={mongo_ship.shipment_date}, Postgres={pg_ship.shipment_date}"
-                )
+            if not pg_ship:
+                print(f"Shipment with date {mg_ship.shipment_date} missing in Postgres (order {order_id})")
+                continue
 
     @staticmethod
     def compare_dates(mongo_date, postgres_date) -> bool:

@@ -8,8 +8,6 @@ from faker import Faker
 fake = Faker()
 
 id_first_level = 1
-id_second_level = 1
-id_third_level = 1
 
 start_of_year = datetime(datetime.today().year - 5, 1, 1)
 today = datetime.today()
@@ -37,11 +35,9 @@ for _ in range(20000):
     for i in range(num_orders):
         order_date = start_of_year + timedelta(days=step * i)
         order = {
-            "order_id": id_second_level,
             "order_date": order_date.strftime("%Y-%m-%d"),
             "shipments": []
         }
-        id_second_level += 1
 
         num_shipments = random.randint(0, 3)
         current_shipment_date = order_date
@@ -55,20 +51,21 @@ for _ in range(20000):
                 shipment_date_str = current_shipment_date.strftime("%Y-%m-%d")
 
             shipment = {
-                "shipment_id": id_third_level,
                 "shipment_date": shipment_date_str
             }
-            id_third_level += 1
             order["shipments"].append(shipment)
 
         customer["orders"].append(order)
 
     customers.append(customer)
 
-base_dir = os.path.dirname(os.path.dirname(__file__))
-file_path = os.path.join(base_dir, "assets", "customers.json")
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+assets_dir = os.path.join(project_root, "assets")
+os.makedirs(assets_dir, exist_ok=True)
+
+file_path = os.path.join(assets_dir, "customers.json")
 
 with open(file_path, "w", encoding="utf-8") as f:
     json.dump(customers, f, ensure_ascii=False, indent=2)
 
-print("Data saved to customers.json")
+print(f"Data saved to {file_path}")

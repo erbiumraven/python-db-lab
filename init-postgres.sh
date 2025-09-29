@@ -10,7 +10,7 @@ CREATE TABLE Customers (
 );
 
 CREATE TABLE Orders (
-    order_id INT PRIMARY KEY,
+    order_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     customer_id INT NOT NULL,
     order_date DATE NOT NULL,
     CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id)
@@ -19,7 +19,7 @@ CREATE TABLE Orders (
 );
 
 CREATE TABLE Shipments (
-    shipment_id INT PRIMARY KEY,
+    shipment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id INT NOT NULL,
     shipment_date DATE NOT NULL,
     CONSTRAINT fk_shipments_orders FOREIGN KEY (order_id)

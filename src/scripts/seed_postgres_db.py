@@ -22,79 +22,67 @@ POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
 POSTGRES_DB = os.getenv("POSTGRES_DB", "mydb")
 
-database_url = (
-    f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
-)
+database_url = f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
 
-timeout = 60
-start_time = time.time()
 
-while True:
-    try:
-        engine = create_engine(database_url)
-        conn = engine.connect()
-        conn.close()
-        print("Postgres is ready!")
-        break
-    except SQLAlchemyError as e:
-        elapsed = time.time() - start_time
-        if elapsed > timeout:
-            print(f"Postgres not ready after {timeout} seconds. Exiting.", e)
-            sys.exit(1)
-        print("Waiting for Postgres to be ready...", e)
-        time.sleep(2)
+def wait_for_postgres(timeout: int = 60):
+    start_time = time.time()
+    while True:
+        try:
+            engine = create_engine(database_url)
+            with engine.connect() as conn:
+                conn.close()
+            print("Postgres is ready!")
+            return engine
+        except SQLAlchemyError as e:
+            elapsed = time.time() - start_time
+            if elapsed > timeout:
+                print(f"Postgres not ready after {timeout} seconds. Exiting.", e)
+                sys.exit(1)
+            print("Waiting for Postgres to be ready...", e)
+            time.sleep(2)
 
-engine = create_engine(database_url)
-Session = sessionmaker(bind=engine)
-session = Session()
 
 print("Starting seed_postgres_db.py")
 
-with open(file_path, "r") as f:
+with open(file_path, "r", encoding="utf-8") as f:
     raw_data = json.load(f)
 
 customers = [CustomerModel(**c) for c in raw_data]
 
-customer_objs = []
-order_objs = []
-shipment_objs = []
+engine = wait_for_postgres()
+Session = sessionmaker(bind=engine)
+session = Session()
 
-for c in customers:
-    customer_objs.append(
-        Customer(customer_id=c.customer_id, customer_name=c.customer_name)
-    )
-
-    for o in c.orders:
-        order_objs.append(
-            Order(
-                order_id=o.order_id,
-                order_date=datetime.strptime(o.order_date, "%Y-%m-%d").date(),
-                customer_id=c.customer_id
-            )
+try:
+    for c in customers:
+        customer = Customer(
+            customer_id=c.customer_id,
+            customer_name=c.customer_name
         )
+        session.add(customer)
 
-        for s in o.shipments:
-            shipment_objs.append(
-                Shipment(
-                    shipment_id=s.shipment_id,
-                    shipment_date=datetime.strptime(s.shipment_date, "%Y-%m-%d").date(),
-                    order_id=o.order_id
-                )
+        for o in c.orders:
+            order = Order(
+                order_date=datetime.strptime(o.order_date, "%Y-%m-%d").date(),
+                customer=customer
             )
+            session.add(order)
+            session.flush()
 
+            for s in o.shipments:
+                shipment = Shipment(
+                    shipment_date=datetime.strptime(s.shipment_date, "%Y-%m-%d").date(),
+                    order=order
+                )
+                session.add(shipment)
 
-BATCH_SIZE = 3000
+    session.commit()
+    print("Data import completed successfully!")
 
-def bulk_save(data):
-    for i in range(0, len(data), BATCH_SIZE):
-        chunk = data[i:i+BATCH_SIZE]
-        session.bulk_save_objects(chunk)
-        session.commit()
-        print(f"Inserted {i + len(chunk)} objects")
-
-bulk_save(customer_objs)
-bulk_save(order_objs)
-bulk_save(shipment_objs)
-
-session.close()
-print("Data import completed successfully!")
+except Exception as e:
+    session.rollback()
+    print("Error during import:", e)
+    raise
+finally:
+    session.close()
